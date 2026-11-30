@@ -26,7 +26,7 @@ The previewed Asset's details in the view.
 ### Acting
 
 **Preview**:
-An Asset shown in the card and brackets while it is pointed at, focused or first-tapped; it changes nothing else.
+An Asset shown in the card and brackets while it is pointed at, focused from the keyboard or first-tapped; it changes nothing else. When two of these hold at once, the latest is shown, and when it lets go the other is shown again.
 _Avoid_: hover (as a domain term)
 
 **Open**:

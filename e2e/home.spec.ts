@@ -190,6 +190,16 @@ test.describe('preview', () => {
     await expect(row(page, 0)).toHaveAttribute('data-previewed', 'false');
   });
 
+  test('a row clicked with the mouse is not previewed once the pointer leaves', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no hover on touch screens');
+    await stubOpen(page, false);
+    await page.goto('/');
+    await row(page, 1).click();
+    await expect(row(page, 1)).toBeFocused();
+    await page.mouse.move(5, 5);
+    await expect(row(page, 1)).toHaveAttribute('data-previewed', 'false');
+  });
+
   test('focusing a row draws a focus ring of at least 2 px and announces nothing', async ({ page }) => {
     await row(page, 1).focus();
     await expect(row(page, 1)).toBeFocused();

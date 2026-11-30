@@ -16,7 +16,9 @@ for (const row of rows) {
   // Touch has no pointing: a tap on a row opens it, so only a mouse or pen points.
   row.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && sendPreview({ kind: 'pointRow', index }));
   row.addEventListener('pointerleave', () => sendPreview({ kind: 'leaveRow', index }));
-  row.addEventListener('focus', () => sendPreview({ kind: 'focusRow', index }));
+  // Keyboard focus previews; the focus a click or tap leaves behind does not, so a clicked
+  // row is not held previewed once the pointer leaves it.
+  row.addEventListener('focus', () => row.matches(':focus-visible') && sendPreview({ kind: 'focusRow', index }));
   row.addEventListener('blur', () => sendPreview({ kind: 'blurRow', index }));
   row.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
