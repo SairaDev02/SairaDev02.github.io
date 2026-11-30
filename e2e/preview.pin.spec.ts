@@ -88,27 +88,6 @@ test.describe('pin: preview (desktop)', () => {
     await expectPreviewed(page, [false, false, false, false]);
   });
 
-  test('pin: P1 a hovered row leaving clears the Preview while another row keeps focus', async ({ page }) => {
-    await row(page, 0).focus();
-    await expect(row(page, 0)).toHaveAttribute('data-previewed', 'true');
-    await row(page, 1).hover();
-    await expect(row(page, 1)).toHaveAttribute('data-previewed', 'true');
-    await page.mouse.move(5, 5);
-    await expectPreviewed(page, [false, false, false, false]);
-    await expect(card(page)).toBeHidden();
-    expect(await activeAsset(page)).toBe('0');
-  });
-
-  test('pin: P1 recovery, blur and refocus of row 0 previews it again', async ({ page }) => {
-    await row(page, 0).focus();
-    await row(page, 1).hover();
-    await page.mouse.move(5, 5);
-    await expectPreviewed(page, [false, false, false, false]);
-    await row(page, 0).blur();
-    await row(page, 0).focus();
-    await expect(row(page, 0)).toHaveAttribute('data-previewed', 'true');
-  });
-
   test('pin: P3 blur of a focused row clears a Preview the pointer still holds', async ({ page }) => {
     await row(page, 1).hover();
     await expect(row(page, 1)).toHaveAttribute('data-previewed', 'true');

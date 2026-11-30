@@ -70,8 +70,9 @@ function reference(h: Holds, e: PreviewEvent): { holds: Holds; open: number | nu
     case 'focusRow':
       return { holds: { row: e.index, at: h.at, top: 'focus' }, open: null };
     case 'leaveRow': {
+      // P1 fixed: a row still focused is shown again once the pointer leaves.
       const at = h.at?.via === 'row' && h.at.index === e.index ? null : h.at;
-      return { holds: release(h.row, at, shown === e.index), open: null };
+      return { holds: release(h.row, at, false), open: null };
     }
     case 'blurRow':
       return { holds: release(h.row === e.index ? null : h.row, h.at, shown === e.index), open: null };
