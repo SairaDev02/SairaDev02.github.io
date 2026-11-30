@@ -87,19 +87,6 @@ test.describe('pin: preview (desktop)', () => {
     await expect(card(page)).toBeHidden();
     await expectPreviewed(page, [false, false, false, false]);
   });
-
-  test('pin: P2 view pointer clears a Preview that a row focus took over', async ({ page }) => {
-    const at = await markerOf(page, 'A-01');
-    await page.mouse.move(at.x, at.y);
-    await expect(card(page)).toBeVisible();
-    await row(page, 2).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
-    await expect(row(page, 2)).toHaveAttribute('data-previewed', 'true');
-    const bare = await bareGround(page);
-    await page.mouse.move(bare.x, bare.y);
-    await expectPreviewed(page, [false, false, false, false]);
-    await expect(card(page)).toBeHidden();
-    expect(await activeAsset(page)).toBe('2');
-  });
 });
 
 test.describe('pin: preview (touch)', () => {

@@ -25,13 +25,7 @@ export type PreviewState =
   | { kind: 'focus'; row: number }
   | { kind: 'pointer'; at: Pointer }
   /** Both inputs hold a Preview; `top` is the one set last, which is shown. */
-  | { kind: 'both'; row: number; at: Pointer; top: 'focus' | 'pointer' }
-  /**
-   * Live bug P2, kept until its fix: an input still holds a Preview, but
-   * another input's clear wiped it, so nothing is shown.
-   */
-  | { kind: 'hidden'; row: number; at: Pointer | null }
-  | { kind: 'hidden'; row: null; at: Pointer };
+  | { kind: 'both'; row: number; at: Pointer; top: 'focus' | 'pointer' };
 
 export type PreviewEvent =
   /** A mouse or pen entered a board row. */
@@ -60,7 +54,6 @@ const assertNever = (value: never): never => {
 export function shownOf(state: PreviewState): number | null {
   switch (state.kind) {
     case 'none':
-    case 'hidden':
       return null;
     case 'focus':
       return state.row;
@@ -74,9 +67,9 @@ export function shownOf(state: PreviewState): number | null {
 }
 
 const focusOf = (state: PreviewState): number | null =>
-  state.kind === 'focus' || state.kind === 'both' || state.kind === 'hidden' ? state.row : null;
+  state.kind === 'focus' || state.kind === 'both' ? state.row : null;
 const pointerOf = (state: PreviewState): Pointer | null =>
-  state.kind === 'pointer' || state.kind === 'both' || state.kind === 'hidden' ? state.at : null;
+  state.kind === 'pointer' || state.kind === 'both' ? state.at : null;
 
 /** The state that holds `row` and `at` and shows the one named by `top`. */
 function held(row: number | null, at: Pointer | null, top: 'focus' | 'pointer'): PreviewState {
@@ -86,21 +79,9 @@ function held(row: number | null, at: Pointer | null, top: 'focus' | 'pointer'):
   return NONE;
 }
 
-/** The state that holds `row` and `at` and shows nothing. */
-function hidden(row: number | null, at: Pointer | null): PreviewState {
-  if (row !== null) return { kind: 'hidden', row, at };
-  if (at !== null) return { kind: 'hidden', row: null, at };
-  return NONE;
-}
-
-/**
- * After an input let go: today, when the Preview it cleared was the one shown, nothing is
- * shown even if the other input still holds one (live bug P2).
- */
-function released(state: PreviewState, row: number | null, at: Pointer | null, wasShown: boolean): PreviewState {
-  if (wasShown || shownOf(state) === null) return hidden(row, at);
-  return held(row, at, state.kind === 'both' ? state.top : row !== null ? 'focus' : 'pointer');
-}
+/** After one input let go of `state`: the input still holding a Preview is shown. */
+const released = (state: PreviewState, row: number | null, at: Pointer | null): PreviewState =>
+  held(row, at, state.kind === 'both' ? state.top : row !== null ? 'focus' : 'pointer');
 
 /** The next state for `event`, and the effects to run. Every state accepts every event. */
 export function transition(state: PreviewState, event: PreviewEvent): { state: PreviewState; effects: PreviewEffect[] } {
@@ -116,24 +97,22 @@ export function transition(state: PreviewState, event: PreviewEvent): { state: P
     case 'focusRow':
       return next(held(event.index, at, 'focus'));
     case 'leaveRow': {
-      // A row still focused is shown again.
       const rest = at?.via === 'row' && at.index === event.index ? null : at;
-      return next(released(state, row, rest, false));
+      return next(released(state, row, rest));
     }
     case 'blurRow': {
-      // An Asset still under the pointer is shown again.
       const rest = row === event.index ? null : row;
-      return next(released(state, rest, at, false));
+      return next(released(state, rest, at));
     }
     case 'clearView':
       // Only a Preview the view itself set; a row's stays.
       if (at?.via !== 'view') return next(state);
-      return next(released(state, row, null, true));
+      return next(released(state, row, null));
     case 'tapView':
       if (shown === event.index) return next(state, [{ kind: 'open', index: event.index }]);
       return next(held(row, { index: event.index, via: 'view' }, 'pointer'));
     case 'tapGround':
-      return next(released(state, row, at?.via === 'view' ? null : at, true));
+      return next(released(state, row, at?.via === 'view' ? null : at));
     default:
       return assertNever(event);
   }

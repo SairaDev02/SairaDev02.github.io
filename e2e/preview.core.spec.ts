@@ -15,8 +15,6 @@ const states: PreviewState[] = [
   ...INDEXES.map((row) => ({ kind: 'focus', row }) as const),
   ...pointers.map((at) => ({ kind: 'pointer', at }) as const),
   ...INDEXES.flatMap((row) => pointers.flatMap((at) => (['focus', 'pointer'] as const).map((top) => ({ kind: 'both', row, at, top }) as const))),
-  ...INDEXES.flatMap((row) => [null, ...pointers].map((at) => ({ kind: 'hidden', row, at }) as const)),
-  ...pointers.map((at) => ({ kind: 'hidden', row: null, at }) as const),
 ];
 
 const events: PreviewEvent[] = [
@@ -27,11 +25,11 @@ const events: PreviewEvent[] = [
   { kind: 'tapGround' },
 ];
 
-/** A state's held inputs and whether it shows anything: the reference's view of it. */
+/** A state's held inputs: the reference's view of it. */
 interface Holds {
   row: number | null;
   at: Pointer | null;
-  /** The input set last, or null when nothing is shown although an input holds one. */
+  /** The input set last, or null when nothing is held. */
   top: 'focus' | 'pointer' | null;
 }
 
@@ -45,21 +43,16 @@ const holdsOf = (s: PreviewState): Holds => {
       return { row: null, at: s.at, top: 'pointer' };
     case 'both':
       return { row: s.row, at: s.at, top: s.top };
-    case 'hidden':
-      return { row: s.row, at: s.at, top: null };
   }
 };
 
 const shownBy = (h: Holds) => (h.top === 'focus' ? h.row : h.top === 'pointer' ? h.at!.index : null);
 
-/**
- * What the Preview should do. Today a clear that removes the shown Asset leaves nothing
- * shown, even when the other input still holds one (live bugs P1-P3, kept until fixed).
- */
+/** What the Preview should do: when one input lets go, the one still holding is shown. */
 function reference(h: Holds, e: PreviewEvent): { holds: Holds; open: number | null } {
   const shown = shownBy(h);
-  const release = (row: number | null, at: Pointer | null, wasShown: boolean): Holds => {
-    const top = row === null && at === null ? null : wasShown || h.top === null ? null : row !== null && at !== null ? h.top : row !== null ? 'focus' : 'pointer';
+  const release = (row: number | null, at: Pointer | null): Holds => {
+    const top = row === null && at === null ? null : row !== null && at !== null ? h.top : row !== null ? 'focus' : 'pointer';
     return { row, at, top };
   };
   switch (e.kind) {
@@ -70,20 +63,18 @@ function reference(h: Holds, e: PreviewEvent): { holds: Holds; open: number | nu
     case 'focusRow':
       return { holds: { row: e.index, at: h.at, top: 'focus' }, open: null };
     case 'leaveRow': {
-      // P1 fixed: a row still focused is shown again once the pointer leaves.
       const at = h.at?.via === 'row' && h.at.index === e.index ? null : h.at;
-      return { holds: release(h.row, at, false), open: null };
+      return { holds: release(h.row, at), open: null };
     }
     case 'blurRow':
-      // P3 fixed: a pointer still on an Asset is shown again once the focused row blurs.
-      return { holds: release(h.row === e.index ? null : h.row, h.at, false), open: null };
+      return { holds: release(h.row === e.index ? null : h.row, h.at), open: null };
     case 'clearView':
-      return { holds: h.at?.via === 'view' ? release(h.row, null, true) : h, open: null };
+      return { holds: h.at?.via === 'view' ? release(h.row, null) : h, open: null };
     case 'tapView':
       if (shown === e.index) return { holds: h, open: e.index };
       return { holds: { row: h.row, at: { index: e.index, via: 'view' }, top: 'pointer' }, open: null };
     case 'tapGround':
-      return { holds: release(h.row, h.at?.via === 'view' ? null : h.at, true), open: null };
+      return { holds: release(h.row, h.at?.via === 'view' ? null : h.at), open: null };
   }
 }
 
@@ -99,8 +90,6 @@ function wellFormed(s: PreviewState): boolean {
       return ok(s.at.index);
     case 'both':
       return ok(s.row) && ok(s.at.index);
-    case 'hidden':
-      return (s.row === null || ok(s.row)) && (s.at === null || ok(s.at.index)) && (s.row !== null || s.at !== null);
   }
 }
 
