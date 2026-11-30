@@ -1,6 +1,7 @@
-// Characterization of the frame loop (render/canvas.ts) before it becomes an explicit state
-// machine: still frames until the first input, then a running loop that pauses off screen
-// and in a hidden tab, and stays still under reduced motion. Read through data-frames.
+// The frame loop's wiring (render/canvas.ts), one test per input the shell turns into an
+// event: still frames until the first input, then a running loop that pauses off screen and
+// in a hidden tab, and stays still under reduced motion. Read through data-frames. The
+// transitions themselves are checked in frame-loop.core.spec.ts.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 
@@ -33,8 +34,8 @@ async function expectGrowing(canvas: Locator, page: Page) {
 /** A page-level wake-up that moves no pointer over the view. */
 const wake = (page: Page) => page.evaluate(() => dispatchEvent(new Event('wheel')));
 
-test.describe('pin: frame loop', () => {
-  test('pin: before any input only still frames are drawn', async ({ page }) => {
+test.describe('frame loop', () => {
+  test('before any input only still frames are drawn', async ({ page }) => {
     await ready(page);
     const n = await frames(view(page));
     expect(n).toBeGreaterThanOrEqual(1);
@@ -42,14 +43,14 @@ test.describe('pin: frame loop', () => {
     expect(await frames(view(page))).toBe(n);
   });
 
-  test('pin: after an input frames keep being drawn while the view is on screen', async ({ page }) => {
+  test('after an input frames keep being drawn while the view is on screen', async ({ page }) => {
     await ready(page);
     await wake(page);
     await expectGrowing(view(page), page);
     if (await field(page).count()) await expectGrowing(field(page), page);
   });
 
-  test('pin: scrolling the view off screen pauses the loop and scrolling back resumes it', async ({ page }) => {
+  test('scrolling the view off screen pauses the loop and scrolling back resumes it', async ({ page }) => {
     await ready(page);
     await wake(page);
     await expectGrowing(view(page), page);
@@ -68,7 +69,7 @@ test.describe('pin: frame loop', () => {
     await expectGrowing(view(page), page);
   });
 
-  test('pin: a hidden tab pauses the loop and a visible one resumes it', async ({ page }) => {
+  test('a hidden tab pauses the loop and a visible one resumes it', async ({ page }) => {
     await ready(page);
     await wake(page);
     await expectGrowing(view(page), page);
@@ -83,7 +84,7 @@ test.describe('pin: frame loop', () => {
     await expectGrowing(view(page), page);
   });
 
-  test('pin: under reduced motion the loop never runs and a pointer move draws a few frames', async ({ page, isMobile }) => {
+  test('under reduced motion the loop never runs and a pointer move draws a few frames', async ({ page, isMobile }) => {
     test.skip(isMobile, 'a pointer move over the view is desktop only');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await ready(page);
