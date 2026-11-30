@@ -26,7 +26,7 @@ import { GITHUB_USER } from '../lib/github';
 
 <script>
   import type { Asset } from '../scripts/assets';
-  import { setPreview } from '../scripts/preview';
+  import { sendPreview } from '../scripts/preview';
   import { mountSensor } from '../scripts/sensor/scene';
 
   // Placeholder Assets: tags and inks only (one live, one in focus, the rest dormant). Their
@@ -51,7 +51,7 @@ import { GITHUB_USER } from '../lib/github';
 
   async function draw() {
     mountSensor(frame, assets);
-    setPreview(FOCUS);
+    sendPreview({ kind: 'pointView', index: FOCUS });
     // The export script waits for this: the picture drawn, and the text set in the
     // self-hosted faces, so a re-export doesn't race the fonts and fall back to a local one.
     const faces = ['400 22px "IBM Plex Mono"', '700 22px "IBM Plex Mono"', '600 120px "Lexend Exa Variable"'];
