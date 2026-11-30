@@ -158,6 +158,8 @@ const events: LoopEvent[] = [
   // Against last = 100: too soon at 110 for either cost, far enough at 1000, and between
   // the two limits at 150 (30 fps allows it, a frame cost of 40 does not).
   ...[110, 150, 1000].map((now) => ({ kind: 'tick', now, fps: 30 }) as const),
+  // 20 ms on: too soon at 30 fps, far enough at 60 fps (so a loop that ignores fps fails).
+  { kind: 'tick', now: 120, fps: 60 },
   { kind: 'frameDone', spent: 10, now: 500 },
   { kind: 'frameFailed' },
   { kind: 'stop' },
@@ -176,8 +178,8 @@ test('every state and event gives the reference result', () => {
       pairs++;
     }
   }
-  expect(pairs).toBe(states.length * events.length);
-  expect(pairs).toBe(5 * 4 * 2 * 2 * 2 * 2 * 15);
+  // Every phase, drawing, screen, freshness, last tick and cost, by 16 events.
+  expect(pairs).toBe(5 * 4 * 2 * 2 * 2 * 2 * 16);
 });
 
 const frameEnds: LoopEvent[] = [
@@ -238,7 +240,8 @@ test(`seeded event fuzz: ${SEEDS} sequences of ${LENGTH} events`, () => {
     for (let step = 0; step < LENGTH; step++) {
       now += Math.floor(next() * 80);
       const base = pick(events);
-      // Clock and cost vary with the sequence; the shell's stop comes late in a run.
+      // Clock and cost vary with the sequence; nine in ten drawn stops are skipped, so most
+      // runs stop at some point but not at once.
       const e: LoopEvent =
         base.kind === 'tick' ? { ...base, now }
         : base.kind === 'frameDone' ? { ...base, spent: Math.floor(next() * 60), now }

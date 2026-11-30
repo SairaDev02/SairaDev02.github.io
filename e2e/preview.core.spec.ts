@@ -108,7 +108,8 @@ test('every state and event gives the reference result', () => {
       pairs++;
     }
   }
-  expect(pairs).toBe(states.length * events.length);
+  // 23 states (1 none, 2 focus, 4 pointer, 16 both) by 14 events.
+  expect(pairs).toBe(23 * 14);
 });
 
 test('every state reaches rest (nothing held) by letting go of each input', () => {

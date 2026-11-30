@@ -87,7 +87,8 @@ test('every state and event gives the reference result', () => {
       pairs++;
     }
   }
-  expect(pairs).toBe(states.length * events.length);
+  // 60 states (3 choices, 2 devices, 10 per pair) by 7 events.
+  expect(pairs).toBe(60 * 7);
 });
 
 test('every state reaches rest once its swaps have run', () => {

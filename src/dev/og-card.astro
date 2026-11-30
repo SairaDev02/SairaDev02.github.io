@@ -51,7 +51,8 @@ import { GITHUB_USER } from '../lib/github';
 
   async function draw() {
     mountSensor(frame, assets);
-    sendPreview({ kind: 'pointView', index: FOCUS });
+    // Held like a focused row: no pointer leaving the view clears it.
+    sendPreview({ kind: 'focusRow', index: FOCUS });
     // The export script waits for this: the picture drawn, and the text set in the
     // self-hosted faces, so a re-export doesn't race the fonts and fall back to a local one.
     const faces = ['400 22px "IBM Plex Mono"', '700 22px "IBM Plex Mono"', '600 120px "Lexend Exa Variable"'];
