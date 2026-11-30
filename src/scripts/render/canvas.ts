@@ -57,6 +57,8 @@ export function frameLoop(canvas: HTMLCanvasElement, frame: (t: number, still: b
   let again = false;
   /** A frame was drawn since the canvas last came on screen. */
   let fresh = false;
+  /** Frames drawn, shown as the canvas's data-frames for the end-to-end tests. */
+  let drawn = 0;
   const run = async (now: number) => {
     running = true;
     let spent = 0;
@@ -73,7 +75,8 @@ export function frameLoop(canvas: HTMLCanvasElement, frame: (t: number, still: b
       // A frame that throws must not stop the loop for good.
       running = false;
     }
-    cost = cost ? 0.8 * cost + 0.2 * spent : spent;
+    canvas.dataset.frames = String(++drawn);
+    cost =cost ? 0.8 * cost + 0.2 * spent : spent;
     if (again) draw();
   };
   const draw = () => {
