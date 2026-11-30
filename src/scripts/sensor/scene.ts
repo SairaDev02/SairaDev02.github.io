@@ -40,7 +40,7 @@ import { frameLoop, sizeToGrid } from '../render/canvas';
 import { BAYER_GLSL, inkOf } from '../gpu/bayer';
 import { type Asset, readAssets } from '../assets';
 import { isOpened, onOpened, openAsset } from '../open';
-import { getPreview, onPreview, setPreview } from '../preview';
+import { getPreview, onPreview, sendPreview } from '../preview';
 import { currentTheme, onThemeChange } from '../theme';
 import { createPlacement, type Box } from './placement';
 import { height, placeAsset } from './terrain';
@@ -287,8 +287,6 @@ export function mountSensor(frame: HTMLElement, assets: Asset[] = readAssets()) 
   const ndc = new Vector2();
   let pointer: { x: number; y: number } | null = null;
   const screen = assets.map(() => ({ x: 0, y: 0 }));
-  /** The Preview was set by this view (not by a row), so only this view clears it. */
-  let mine = false;
   const pick = (p: { x: number; y: number }) => {
     let best = -1;
     let bestD = PICK;
@@ -322,13 +320,8 @@ export function mountSensor(frame: HTMLElement, assets: Asset[] = readAssets()) 
       coord.textContent = `Grid ${(g.point.x + 500).toFixed(1)} / ${(g.point.z + 500).toFixed(1)} · El ${(g.point.y * 12 + 300).toFixed(0)} m`;
     }
     const i = pick(p);
-    if (i >= 0) {
-      mine = true;
-      setPreview(i);
-    } else if (mine) {
-      mine = false;
-      setPreview(null);
-    }
+    // Bare ground clears only a Preview this view set; preview.ts tracks which input set it.
+    sendPreview(i >= 0 ? { kind: 'pointView', index: i } : { kind: 'clearView' });
     frame.style.cursor = i >= 0 ? 'pointer' : 'crosshair';
     loop.redraw();
   });
@@ -338,10 +331,7 @@ export function mountSensor(frame: HTMLElement, assets: Asset[] = readAssets()) 
     pointer = null;
     uniforms.uPointerOn.value = 0;
     hud.classList.remove('has-pointer');
-    if (mine) {
-      mine = false;
-      setPreview(null);
-    }
+    sendPreview({ kind: 'clearView' });
     loop.redraw();
   });
   // Touch has no hover: the first tap previews an Asset, a second tap on the same one opens
@@ -352,14 +342,8 @@ export function mountSensor(frame: HTMLElement, assets: Asset[] = readAssets()) 
     if (e.pointerType !== 'touch') return;
     touched = true;
     const i = pick(local(e));
-    if (i < 0) {
-      mine = false;
-      setPreview(null);
-    } else if (getPreview() === i) openAsset(assets[i]);
-    else {
-      mine = true;
-      setPreview(i);
-    }
+    const effects = sendPreview(i < 0 ? { kind: 'tapGround' } : { kind: 'tapView', index: i });
+    for (const effect of effects) openAsset(assets[effect.index]);
   });
   frame.addEventListener('click', () => {
     if (touched) {

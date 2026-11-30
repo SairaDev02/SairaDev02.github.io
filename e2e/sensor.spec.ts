@@ -72,6 +72,21 @@ test.describe('preview', () => {
     await page.mouse.move(0, 0);
     await expect(card(page)).toBeHidden();
   });
+
+  test('a row that took the Preview by focus keeps it when the pointer moves off a marker (P2)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no hover on touch screens');
+    const at = await markerOf(page, 'A-01');
+    await page.mouse.move(at.x, at.y);
+    await expect(card(page)).toContainText('A-01 · In view');
+    await row(page, 2).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await expect(card(page)).toContainText('A-03 · In view');
+    // Bare ground: the frame's top-right corner holds no marker.
+    const frame = (await page.locator('[data-sensor-frame]').boundingBox())!;
+    await page.mouse.move(frame.x + frame.width - 6, frame.y + 6);
+    await expect(row(page, 2)).toBeFocused();
+    await expect(card(page)).toContainText('A-03 · In view');
+    await expect(row(page, 2)).toHaveAttribute('data-previewed', 'true');
+  });
 });
 
 test.describe('opening from the view', () => {

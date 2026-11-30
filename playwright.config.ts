@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 // checkouts that test side by side (such as worktrees) a server each.
 const PORT = Number(process.env.E2E_PORT) || 4322;
 const CI = !!process.env.CI;
+const CORE = /\.core\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -20,8 +21,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', testIgnore: CORE, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+    { name: 'phone', testIgnore: CORE, use: { ...devices['Pixel 7'] } },
+    // The state machines' pure cores (enumeration and seeded fuzz): no browser, run once.
+    { name: 'core', testMatch: CORE },
   ],
   webServer: {
     command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PORT}`,

@@ -5,21 +5,23 @@
 import { assetOf, boardRows } from './assets';
 import { onOpened, openAsset } from './open';
 import './motion';
-import { getPreview, setPreview } from './preview';
+import { sendPreview } from './preview';
 
 const rows = boardRows();
 
 for (const row of rows) {
   const asset = assetOf(row);
   if (!asset) continue;
-  const clear = () => {
-    if (getPreview() === asset.index) setPreview(null);
-  };
-  // Touch has no pointing: a tap on a row opens it, so only a mouse or pen previews.
-  row.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && setPreview(asset.index));
-  row.addEventListener('pointerleave', clear);
-  row.addEventListener('focus', () => setPreview(asset.index));
-  row.addEventListener('blur', clear);
+  const { index } = asset;
+  // Touch has no pointing: a tap on a row opens it, so only a mouse or pen points.
+  row.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && sendPreview({ kind: 'pointRow', index }));
+  row.addEventListener('pointerleave', () => sendPreview({ kind: 'leaveRow', index }));
+  // Keyboard focus previews; the focus a click or tap leaves behind does not, so a clicked
+  // row is not held previewed once the pointer leaves it.
+  row.addEventListener('focus', () => row.matches(':focus-visible') && sendPreview({ kind: 'focusRow', index }));
+  row.addEventListener('blur', () => sendPreview({ kind: 'blurRow', index }));
+  // A press on a keyboard-focused row keeps the focus but ends the keyboard's hold on it.
+  row.addEventListener('pointerdown', () => sendPreview({ kind: 'blurRow', index }));
   row.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

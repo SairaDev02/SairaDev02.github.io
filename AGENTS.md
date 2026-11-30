@@ -2,7 +2,7 @@
 
 ## Testing
 
-This project is exempt from TDD. Its only automated tests are the Playwright end-to-end tests in `e2e/` (`npm run e2e`); the owner removed the unit tests on purpose. Verify behavior changes by adding or updating an e2e test where one fits, or by checking the rendered site. Keep new tests in `e2e/`.
+This project is exempt from TDD. Its only automated tests are the Playwright end-to-end tests in `e2e/` (`npm run e2e`); the owner removed the unit tests on purpose. Verify behavior changes by adding or updating an e2e test where one fits, or by checking the rendered site. Keep new tests in `e2e/`. Checks of a state machine's pure core (`*.core.spec.ts`: every state and event, and a seeded event fuzz) run once in the browserless `core` project, not per browser.
 
 ## Components
 

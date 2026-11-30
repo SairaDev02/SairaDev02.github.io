@@ -1,27 +1,141 @@
 // Preview: which Asset is shown as previewed. One at a time, and it changes nothing else.
 //
-//   setPreview(index | null) -> previews that Asset, or clears the Preview.
-//   getPreview()             -> the previewed Asset's index, or null.
-//   onPreview(listener)      -> calls `listener(index | null)` whenever the Preview
-//                               changes; returns an unsubscribe function.
+// This module owns the Preview. The board's rows and the sensor view report what happens to
+// them as events; `transition` decides what is shown, and nothing else writes it.
 //
-// The board's rows set it (a pointer on a row, focus on a row; leaving and blur clear it).
-// The sensor view subscribes to show brackets and the card, and sets it itself when an
-// Asset is pointed at or first-tapped. A Preview is never announced.
+//   sendPreview(event) -> applies a row or view event; returns the effects for the caller
+//                         to run (a second tap on the previewed Asset opens it).
+//   getPreview()       -> the previewed Asset's index, or null.
+//   onPreview(listener)-> calls `listener(index | null)` whenever the previewed Asset
+//                         changes; returns an unsubscribe function.
+//
+// Two inputs can hold a Preview at once: keyboard focus on a row, and a pointer (a mouse or
+// pen on a row or a marker, or a first tap on a marker). The one set last is shown. A
+// Preview is never announced.
 
-let current: number | null = null;
-const listeners = new Set<(index: number | null) => void>();
+/** Where a pointer holds a Preview: on a board row, or on a marker in the sensor view. */
+export type Via = 'row' | 'view';
+export interface Pointer {
+  index: number;
+  via: Via;
+}
 
-export const getPreview = () => current;
+export type PreviewState =
+  | { kind: 'none' }
+  | { kind: 'focus'; row: number }
+  | { kind: 'pointer'; at: Pointer }
+  /** Both inputs hold a Preview; `top` is the one set last, which is shown. */
+  | { kind: 'both'; row: number; at: Pointer; top: 'focus' | 'pointer' };
 
-/** Previews the Asset at `index`; null clears. Listeners run only when it changes. */
-export const setPreview = (index: number | null) => {
-  if (index === current) return;
-  current = index;
-  for (const listener of listeners) listener(index);
+export type PreviewEvent =
+  /** A mouse or pen entered a board row. */
+  | { kind: 'pointRow'; index: number }
+  | { kind: 'leaveRow'; index: number }
+  | { kind: 'focusRow'; index: number }
+  | { kind: 'blurRow'; index: number }
+  /** A mouse or pen is over a marker in the view. */
+  | { kind: 'pointView'; index: number }
+  /** A mouse or pen is over bare ground in the view, or left it. */
+  | { kind: 'clearView' }
+  /** A finger tapped a marker. */
+  | { kind: 'tapView'; index: number }
+  /** A finger tapped bare ground. */
+  | { kind: 'tapGround' };
+
+export type PreviewEffect = { kind: 'open'; index: number };
+
+export const NONE: PreviewState = { kind: 'none' };
+
+const assertNever = (value: never): never => {
+  throw new Error(`Unhandled: ${JSON.stringify(value)}`);
 };
 
-/** Calls `listener` whenever the Preview changes. Returns a function that stops it. */
+/** The previewed Asset's index, or null. */
+export function shownOf(state: PreviewState): number | null {
+  switch (state.kind) {
+    case 'none':
+      return null;
+    case 'focus':
+      return state.row;
+    case 'pointer':
+      return state.at.index;
+    case 'both':
+      return state.top === 'focus' ? state.row : state.at.index;
+    default:
+      return assertNever(state);
+  }
+}
+
+const focusOf = (state: PreviewState): number | null =>
+  state.kind === 'focus' || state.kind === 'both' ? state.row : null;
+const pointerOf = (state: PreviewState): Pointer | null =>
+  state.kind === 'pointer' || state.kind === 'both' ? state.at : null;
+
+/** The state that holds `row` and `at` and shows the one named by `top`. */
+function held(row: number | null, at: Pointer | null, top: 'focus' | 'pointer'): PreviewState {
+  if (row !== null && at !== null) return { kind: 'both', row, at, top };
+  if (row !== null) return { kind: 'focus', row };
+  if (at !== null) return { kind: 'pointer', at };
+  return NONE;
+}
+
+/** After one input let go of `state`: the input still holding a Preview is shown. */
+const released = (state: PreviewState, row: number | null, at: Pointer | null): PreviewState =>
+  held(row, at, state.kind === 'both' ? state.top : row !== null ? 'focus' : 'pointer');
+
+/** The next state for `event`, and the effects to run. Every state accepts every event. */
+export function transition(state: PreviewState, event: PreviewEvent): { state: PreviewState; effects: PreviewEffect[] } {
+  const row = focusOf(state);
+  const at = pointerOf(state);
+  const shown = shownOf(state);
+  const next = (s: PreviewState, effects: PreviewEffect[] = []) => ({ state: s, effects });
+  switch (event.kind) {
+    case 'pointRow':
+      return next(held(row, { index: event.index, via: 'row' }, 'pointer'));
+    case 'pointView':
+      return next(held(row, { index: event.index, via: 'view' }, 'pointer'));
+    case 'focusRow':
+      return next(held(event.index, at, 'focus'));
+    case 'leaveRow': {
+      const rest = at?.via === 'row' && at.index === event.index ? null : at;
+      return next(released(state, row, rest));
+    }
+    case 'blurRow': {
+      const rest = row === event.index ? null : row;
+      return next(released(state, rest, at));
+    }
+    case 'clearView':
+      // Only a Preview the view itself set; a row's stays.
+      if (at?.via !== 'view') return next(state);
+      return next(released(state, row, null));
+    case 'tapView':
+      if (shown === event.index) return next(state, [{ kind: 'open', index: event.index }]);
+      return next(held(row, { index: event.index, via: 'view' }, 'pointer'));
+    case 'tapGround':
+      return next(released(state, row, at?.via === 'view' ? null : at));
+    default:
+      return assertNever(event);
+  }
+}
+
+// ---------- the shell: the page's one Preview ----------
+
+let current: PreviewState = NONE;
+const listeners = new Set<(index: number | null) => void>();
+
+export const getPreview = () => shownOf(current);
+
+/** Applies `event`; listeners run only when the previewed Asset changes. Returns the effects to run. */
+export function sendPreview(event: PreviewEvent): PreviewEffect[] {
+  const before = shownOf(current);
+  const { state, effects } = transition(current, event);
+  current = state;
+  const after = shownOf(state);
+  if (after !== before) for (const listener of listeners) listener(after);
+  return effects;
+}
+
+/** Calls `listener` whenever the previewed Asset changes. Returns a function that stops it. */
 export const onPreview = (listener: (index: number | null) => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
