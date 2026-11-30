@@ -107,6 +107,45 @@ test('the module notifies subscribers with the resolved theme', async ({ page })
   await expect.poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['dark']);
 });
 
+test('a stored value other than light or dark is read as System', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('theme', 'sepia'));
+  await page.goto('/');
+  expect(await themeOf(page)).toBe('dark');
+  await expect(group(page).getByRole('radio', { name: 'System' })).toBeChecked();
+});
+
+test('under reduced motion a choice applies at once, without a view transition', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  const applied = await page.evaluate(() => {
+    const radio = document.querySelector<HTMLInputElement>('input[name="theme"][value="dark"]')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    return document.documentElement.dataset.theme;
+  });
+  expect(applied).toBe('dark');
+});
+
+// Live bug T1, kept (its fix was not approved): a second choice made while the first one's
+// view transition is pending is dropped, and the page keeps the first.
+test('T1: a Light choice made right after a Dark one leaves the page dark', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    const pick = (value: string) => {
+      const radio = document.querySelector<HTMLInputElement>(`input[name="theme"][value="${value}"]`)!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pick('dark');
+    pick('light');
+  });
+  await expect.poll(() => themeOf(page)).toBe('dark');
+  await expect(group(page).getByRole('radio', { name: 'Light' })).toBeChecked();
+  expect(await stored(page)).toBe('light');
+});
+
 test.describe('policy in both themes', () => {
   for (const scheme of ['light', 'dark'] as const) {
     for (const path of ['/', '/no-such-track']) {
