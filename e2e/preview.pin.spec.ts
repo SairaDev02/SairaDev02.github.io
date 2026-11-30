@@ -88,16 +88,6 @@ test.describe('pin: preview (desktop)', () => {
     await expectPreviewed(page, [false, false, false, false]);
   });
 
-  test('pin: P3 blur of a focused row clears a Preview the pointer still holds', async ({ page }) => {
-    await row(page, 1).hover();
-    await expect(row(page, 1)).toHaveAttribute('data-previewed', 'true');
-    await row(page, 0).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
-    await expectPreviewed(page, [true, false, false, false]);
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await expectPreviewed(page, [false, false, false, false]);
-    await expect(card(page)).toBeHidden();
-  });
-
   test('pin: P2 view pointer clears a Preview that a row focus took over', async ({ page }) => {
     const at = await markerOf(page, 'A-01');
     await page.mouse.move(at.x, at.y);

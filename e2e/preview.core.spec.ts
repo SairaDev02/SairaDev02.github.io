@@ -75,7 +75,8 @@ function reference(h: Holds, e: PreviewEvent): { holds: Holds; open: number | nu
       return { holds: release(h.row, at, false), open: null };
     }
     case 'blurRow':
-      return { holds: release(h.row === e.index ? null : h.row, h.at, shown === e.index), open: null };
+      // P3 fixed: a pointer still on an Asset is shown again once the focused row blurs.
+      return { holds: release(h.row === e.index ? null : h.row, h.at, false), open: null };
     case 'clearView':
       return { holds: h.at?.via === 'view' ? release(h.row, null, true) : h, open: null };
     case 'tapView':

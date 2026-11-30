@@ -180,6 +180,16 @@ test.describe('preview', () => {
     await expect(row(page, 1)).toHaveAttribute('data-previewed', 'false');
   });
 
+  test('the row under the pointer is previewed again once a focused row is blurred (P3)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no hover on touch screens');
+    await row(page, 1).hover();
+    await row(page, 0).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await expect(row(page, 0)).toHaveAttribute('data-previewed', 'true');
+    await row(page, 0).evaluate((el) => (el as HTMLElement).blur());
+    await expect(row(page, 1)).toHaveAttribute('data-previewed', 'true');
+    await expect(row(page, 0)).toHaveAttribute('data-previewed', 'false');
+  });
+
   test('focusing a row draws a focus ring of at least 2 px and announces nothing', async ({ page }) => {
     await row(page, 1).focus();
     await expect(row(page, 1)).toBeFocused();

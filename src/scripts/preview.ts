@@ -27,7 +27,7 @@ export type PreviewState =
   /** Both inputs hold a Preview; `top` is the one set last, which is shown. */
   | { kind: 'both'; row: number; at: Pointer; top: 'focus' | 'pointer' }
   /**
-   * Live bugs P2 and P3, kept until their fixes: an input still holds a Preview, but
+   * Live bug P2, kept until its fix: an input still holds a Preview, but
    * another input's clear wiped it, so nothing is shown.
    */
   | { kind: 'hidden'; row: number; at: Pointer | null }
@@ -95,7 +95,7 @@ function hidden(row: number | null, at: Pointer | null): PreviewState {
 
 /**
  * After an input let go: today, when the Preview it cleared was the one shown, nothing is
- * shown even if the other input still holds one (live bugs P2, P3).
+ * shown even if the other input still holds one (live bug P2).
  */
 function released(state: PreviewState, row: number | null, at: Pointer | null, wasShown: boolean): PreviewState {
   if (wasShown || shownOf(state) === null) return hidden(row, at);
@@ -121,8 +121,9 @@ export function transition(state: PreviewState, event: PreviewEvent): { state: P
       return next(released(state, row, rest, false));
     }
     case 'blurRow': {
+      // An Asset still under the pointer is shown again.
       const rest = row === event.index ? null : row;
-      return next(released(state, rest, at, shown === event.index));
+      return next(released(state, rest, at, false));
     }
     case 'clearView':
       // Only a Preview the view itself set; a row's stays.
