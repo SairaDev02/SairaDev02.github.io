@@ -20,6 +20,8 @@ for (const row of rows) {
   // row is not held previewed once the pointer leaves it.
   row.addEventListener('focus', () => row.matches(':focus-visible') && sendPreview({ kind: 'focusRow', index }));
   row.addEventListener('blur', () => sendPreview({ kind: 'blurRow', index }));
+  // A press on a keyboard-focused row keeps the focus but ends the keyboard's hold on it.
+  row.addEventListener('pointerdown', () => sendPreview({ kind: 'blurRow', index }));
   row.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

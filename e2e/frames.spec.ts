@@ -88,8 +88,7 @@ test.describe('frame loop', () => {
     await expectGrowing(view(page), page);
   });
 
-  test('under reduced motion the loop never runs and a pointer move draws a few frames', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'a pointer move over the view is desktop only');
+  test('under reduced motion the loop never runs and a pointer move draws a few frames', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await ready(page);
     await wake(page);
