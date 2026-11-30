@@ -35,6 +35,10 @@ async function expectGrowing(canvas: Locator, page: Page) {
 const wake = (page: Page) => page.evaluate(() => dispatchEvent(new Event('wheel')));
 
 test.describe('frame loop', () => {
+  // The loop is the same code at every size, and these tests wait on time: one project is
+  // enough (CI-time budget, make-states-explicit step 8).
+  test.beforeEach(({ isMobile }) => test.skip(isMobile, 'run once, on desktop'));
+
   test('before any input only still frames are drawn', async ({ page }) => {
     await ready(page);
     const n = await frames(view(page));
